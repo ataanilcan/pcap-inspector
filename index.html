@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PCAP Ağ Trafiği Analizörü — pcap-inspector</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Üst Bar (Header) -->
+    <header class="app-header">
+      <div class="header-left">
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="3" width="6" height="6" rx="1"></rect>
+              <rect x="16" y="3" width="6" height="6" rx="1"></rect>
+              <rect x="9" y="15" width="6" height="6" rx="1"></rect>
+              <path d="M5 9v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"></path>
+              <path d="M12 13v2"></path>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <h1 class="brand-title">PCAP Ağ Trafiği Analizörü</h1>
+            <span class="badge-local" title="Tüm analiz işlemleri yalnızca tarayıcınızda yürütülür">
+              <span class="badge-dot" aria-hidden="true"></span>
+              %100 Yerel • Zero-Upload
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <span id="file-status-badge" class="file-status-badge" title="Aktif dosya durumu">
+          Dosya yüklenmedi
+        </span>
+        <button type="button" id="btn-load-demo" class="btn btn-secondary">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+          </svg>
+          <span>Demo PCAP Yükle</span>
+        </button>
+        <button type="button" id="btn-reset" class="btn btn-danger-ghost" disabled>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+            <path d="M10 11v6"></path>
+            <path d="M14 11v6"></path>
+            <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+          </svg>
+          <span>Temizle</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <!-- Dosya Yükleme Alanı -->
+      <section id="drop-zone" class="drop-zone" role="region" aria-label="PCAP dosyası yükleme alanı" tabindex="0">
+        <input type="file" id="file-input" accept=".pcap,.cap" hidden>
+        <div class="drop-zone-info">
+          <div class="drop-zone-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+          </div>
+          <p class="drop-zone-text">
+            PCAP dosyasını buraya sürükleyin veya seçin — veriler tarayıcınızdan dışarı çıkmaz
+          </p>
+          <span class="drop-zone-hint">.pcap / .cap</span>
+        </div>
+        <button type="button" id="btn-select-file" class="btn btn-primary">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="12" y1="18" x2="12" y2="12"></line>
+            <line x1="9" y1="15" x2="15" y2="15"></line>
+          </svg>
+          <span>Dosya Seç</span>
+        </button>
+      </section>
+
+      <!-- KPI Özet Şeridi -->
+      <section class="kpi-grid" aria-label="Özet İstatistikler">
+        <article class="kpi-card kpi-cyan">
+          <div class="kpi-head">
+            <span class="kpi-label">Toplam Paket</span>
+            <svg class="kpi-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+              <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+              <line x1="12" y1="22.08" x2="12" y2="12"></line>
+            </svg>
+          </div>
+          <div id="kpi-packets" class="kpi-value">0</div>
+        </article>
+
+        <article class="kpi-card kpi-cyan">
+          <div class="kpi-head">
+            <span class="kpi-label">Veri Boyutu</span>
+            <svg class="kpi-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+              <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+              <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+            </svg>
+          </div>
+          <div id="kpi-bytes" class="kpi-value">0 B</div>
+        </article>
+
+        <article class="kpi-card kpi-green">
+          <div class="kpi-head">
+            <span class="kpi-label">Benzersiz IP</span>
+            <svg class="kpi-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="2" y1="12" x2="22" y2="12"></line>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+            </svg>
+          </div>
+          <div id="kpi-ips" class="kpi-value">0</div>
+        </article>
+
+        <article class="kpi-card kpi-red">
+          <div class="kpi-head">
+            <span class="kpi-label">Güvenlik Uyarısı</span>
+            <svg class="kpi-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+              <line x1="12" y1="9" x2="12" y2="13"></line>
+              <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+          </div>
+          <div id="kpi-alerts" class="kpi-value">0</div>
+        </article>
+
+        <article class="kpi-card kpi-yellow">
+          <div class="kpi-head">
+            <span class="kpi-label">Şifresiz Veri / Kimlik</span>
+            <svg class="kpi-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 9.9-1"></path>
+            </svg>
+          </div>
+          <div id="kpi-creds" class="kpi-value">0</div>
+        </article>
+      </section>
+
+      <!-- Sekme Navigasyonu ve İçerikler -->
+      <section class="workspace">
+        <nav class="tab-nav" role="tablist" aria-label="Analiz modülleri">
+          <button type="button" class="tab-btn active" role="tab" id="tab-btn-packets" data-tab="packets" aria-controls="tab-packets" aria-selected="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="8" y1="6" x2="21" y2="6"></line>
+              <line x1="8" y1="12" x2="21" y2="12"></line>
+              <line x1="8" y1="18" x2="21" y2="18"></line>
+              <line x1="3" y1="6" x2="3.01" y2="6"></line>
+              <line x1="3" y1="12" x2="3.01" y2="12"></line>
+              <line x1="3" y1="18" x2="3.01" y2="18"></line>
+            </svg>
+            <span>Paket Gezgini</span>
+          </button>
+
+          <button type="button" class="tab-btn" role="tab" id="tab-btn-stats" data-tab="stats" aria-controls="tab-stats" aria-selected="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="20" x2="18" y2="10"></line>
+              <line x1="12" y1="20" x2="12" y2="4"></line>
+              <line x1="6" y1="20" x2="6" y2="14"></line>
+            </svg>
+            <span>İstatistikler</span>
+          </button>
+
+          <button type="button" class="tab-btn" role="tab" id="tab-btn-hunter" data-tab="hunter" aria-controls="tab-hunter" aria-selected="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              <circle cx="11" cy="11" r="3"></circle>
+            </svg>
+            <span>DNS &amp; Parola Avcısı</span>
+          </button>
+
+          <button type="button" class="tab-btn" role="tab" id="tab-btn-anomalies" data-tab="anomalies" aria-controls="tab-anomalies" aria-selected="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              <line x1="12" y1="8" x2="12" y2="12"></line>
+              <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+            <span>Anomali &amp; Rapor</span>
+          </button>
+        </nav>
+
+        <!-- Sekme 1: Paket Gezgini (Wireshark 3-Pane Düzeni) -->
+        <div id="tab-packets" class="tab-panel active" role="tabpanel" aria-labelledby="tab-btn-packets">
+          <div class="filter-bar">
+            <div class="filter-input-wrap">
+              <svg class="filter-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+              </svg>
+              <input
+                type="text"
+                id="packet-filter-input"
+                class="filter-input"
+                placeholder="Filtrele: IP, protokol (TCP, UDP, DNS, HTTP, ARP), port veya metin..."
+                autocomplete="off"
+                spellcheck="false"
+                aria-label="Paket filtresi"
+              >
+            </div>
+
+            <div class="filter-chips" role="group" aria-label="Hızlı protokol filtreleri">
+              <button type="button" class="filter-chip active" data-filter="">Tümü</button>
+              <button type="button" class="filter-chip" data-filter="TCP">TCP</button>
+              <button type="button" class="filter-chip" data-filter="UDP">UDP</button>
+              <button type="button" class="filter-chip" data-filter="HTTP">HTTP</button>
+              <button type="button" class="filter-chip" data-filter="DNS">DNS</button>
+              <button type="button" class="filter-chip" data-filter="ICMP">ICMP</button>
+              <button type="button" class="filter-chip" data-filter="ARP">ARP</button>
+            </div>
+
+            <span id="packet-count-label" class="packet-count-label">0 / 0 paket</span>
+          </div>
+
+          <div class="packets-layout">
+            <!-- Orta Panel: Paket Listesi -->
+            <div class="pane pane-packets">
+              <div class="table-scroll">
+                <table class="data-table packet-table">
+                  <thead>
+                    <tr>
+                      <th class="col-no">No</th>
+                      <th class="col-time">Zaman</th>
+                      <th class="col-ip">Kaynak IP</th>
+                      <th class="col-ip">Hedef IP</th>
+                      <th class="col-proto">Protokol</th>
+                      <th class="col-len">Uzunluk</th>
+                      <th class="col-info">Bilgi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="packet-table-body">
+                    <tr class="empty-row">
+                      <td colspan="7">
+                        <div class="empty-state">
+                          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                            <path d="M2 10h20"></path>
+                            <path d="M8 14h8"></path>
+                          </svg>
+                          <strong>Henüz analiz edilecek paket yok</strong>
+                          <span>Bir .pcap / .cap dosyası yükleyin veya Demo PCAP seçeneğini deneyin.</span>
+                        </div>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Alt İkili Bölünmüş Panel -->
+            <div class="packets-bottom-grid">
+              <section class="pane pane-detail" aria-label="Katman Detayları">
+                <div class="pane-header">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                    <polyline points="2 17 12 22 22 17"></polyline>
+                    <polyline points="2 12 12 17 22 12"></polyline>
+                  </svg>
+                  <h2 class="pane-title">Katman Detayları</h2>
+                </div>
+                <div id="packet-detail-tree" class="pane-body detail-tree">
+                  <div class="empty-state empty-state-compact">
+                    <span>Detayları görmek için bir paket seçin</span>
+                  </div>
+                </div>
+              </section>
+
+              <section class="pane pane-hex" aria-label="Hex ve ASCII Dökümü">
+                <div class="pane-header">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="4 17 10 11 4 5"></polyline>
+                    <line x1="12" y1="19" x2="20" y2="19"></line>
+                  </svg>
+                  <h2 class="pane-title">Hex &amp; ASCII Dökümü</h2>
+                </div>
+                <div id="packet-hex-dump" class="pane-body hex-dump">
+                  <div class="empty-state empty-state-compact">
+                    <span>Ham bayt görünümü burada listelenir</span>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sekme 2: İstatistikler -->
+        <div id="tab-stats" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-stats" hidden>
+          <div class="stats-grid">
+            <section class="panel-card">
+              <div class="pane-header">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path>
+                  <path d="M22 12A10 10 0 0 0 12 2v10z"></path>
+                </svg>
+                <h2 class="pane-title">Protokol Dağılımı</h2>
+              </div>
+              <div id="stats-protocols" class="panel-body">
+                <div class="empty-state empty-state-compact">
+                  <span>Protokol kırılımı analiz sonrası burada gösterilecek.</span>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel-card">
+              <div class="pane-header">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect>
+                  <rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect>
+                  <line x1="6" y1="6" x2="6.01" y2="6"></line>
+                  <line x1="6" y1="18" x2="6.01" y2="18"></line>
+                </svg>
+                <h2 class="pane-title">En Aktif IP'ler (Top Talkers)</h2>
+              </div>
+              <div id="stats-top-ips" class="panel-body">
+                <div class="empty-state empty-state-compact">
+                  <span>En yoğun trafik üreten IP adresleri burada listelenecek.</span>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel-card">
+              <div class="pane-header">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3"></circle>
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                </svg>
+                <h2 class="pane-title">En Çok Kullanılan Portlar</h2>
+              </div>
+              <div id="stats-ports" class="panel-body">
+                <div class="empty-state empty-state-compact">
+                  <span>Hedef ve kaynak port dağılımı burada görünecek.</span>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <!-- Sekme 3: DNS & Parola Avcısı -->
+        <div id="tab-hunter" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-hunter" hidden>
+          <div class="hunter-stack">
+            <section class="panel-card">
+              <div class="pane-header">
+                <svg class="icon-warning" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path>
+                </svg>
+                <h2 class="pane-title">Şifresiz Parola &amp; Hassas Veri Avcısı (HTTP / FTP / Telnet)</h2>
+              </div>
+              <div class="table-scroll table-scroll-section">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th class="col-no">Paket No</th>
+                      <th class="col-proto">Protokol</th>
+                      <th>Kaynak -&gt; Hedef</th>
+                      <th>Tür</th>
+                      <th>Yakalanan Veri</th>
+                    </tr>
+                  </thead>
+                  <tbody id="creds-table-body">
+                    <tr class="empty-row">
+                      <td colspan="5">
+                        <div class="empty-state empty-state-compact">
+                          <span>Şifresiz kimlik bilgisi veya hassas veri tespiti için bir PCAP dosyası yükleyin.</span>
+                        </div>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="panel-card">
+              <div class="pane-header">
+                <svg class="icon-cyan" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="2" y1="12" x2="22" y2="12"></line>
+                  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                </svg>
+                <h2 class="pane-title">DNS Sorgu Geçmişi</h2>
+              </div>
+              <div class="table-scroll table-scroll-section">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th class="col-no">Paket No</th>
+                      <th class="col-time">Zaman</th>
+                      <th class="col-ip">İstemci IP</th>
+                      <th>Sorgulanan Alan Adı</th>
+                      <th class="col-proto">Tip</th>
+                    </tr>
+                  </thead>
+                  <tbody id="dns-table-body">
+                    <tr class="empty-row">
+                      <td colspan="5">
+                        <div class="empty-state empty-state-compact">
+                          <span>DNS sorgu kayıtları analiz sonrası burada listelenecek.</span>
+                        </div>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <!-- Sekme 4: Anomali & Rapor -->
+        <div id="tab-anomalies" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-anomalies" hidden>
+          <section class="report-bar">
+            <div class="report-bar-left">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+                <polyline points="10 9 9 9 8 9"></polyline>
+              </svg>
+              <h2 class="pane-title">Raporu Dışa Aktar</h2>
+            </div>
+
+            <div class="report-bar-actions">
+              <button type="button" id="btn-export-md" class="btn btn-secondary" disabled>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span>Markdown (.md) İndir</span>
+              </button>
+              <button type="button" id="btn-export-json" class="btn btn-secondary" disabled>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span>JSON (.json) İndir</span>
+              </button>
+            </div>
+          </section>
+
+          <div id="anomaly-list" class="anomaly-list">
+            <div class="empty-state anomaly-empty">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                <polyline points="9 12 11 14 15 10"></polyline>
+              </svg>
+              <strong>Tespit edilmiş anomali bulunmuyor</strong>
+              <span>Port taraması, ARP spoofing, şüpheli DNS trafiği ve benzeri bulgular analiz sonrası kartlar halinde listelenecek.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Alt Bilgi (Footer) -->
+    <footer class="app-footer">
+      <div class="footer-left">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="status-text">Hazır • İstemci tarafı analiz motoru aktif</span>
+      </div>
+      <div class="footer-right">
+        <span>pcap-inspector</span>
+        <span class="footer-sep">•</span>
+        <a href="https://ataanilcan.github.io/portfolio/" target="_blank" rel="noopener noreferrer">ataanilcan.github.io/portfolio/</a>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Toast Bildirim Alanı -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+<script src="js/pcapParser.js"></script>
+  <script src="js/demoGenerator.js"></script>
+  <script src="js/hexViewer.js"></script>
+  <script src="js/stats.js"></script>
+  <script src="js/hunter.js"></script>
+  <script src="js/anomalies.js"></script>
+  <script src="js/reporter.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

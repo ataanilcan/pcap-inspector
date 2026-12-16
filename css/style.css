@@ -1,0 +1,2172 @@
+/* ==========================================================================
+   PCAP Ağ Trafiği Analizörü (pcap-inspector) — Koyu DFIR / Wireshark-Dark
+   ========================================================================== */
+
+:root {
+  --bg-main: #0d1117;
+  --bg-panel: #161b22;
+  --bg-hover: #1c2128;
+  --border: #30363d;
+
+  --accent-green: #00ff9d;
+  --accent-green-dim: rgba(0, 255, 157, 0.12);
+  --accent-green-border: rgba(0, 255, 157, 0.35);
+
+  --accent-cyan: #38bdf8;
+  --accent-cyan-dim: rgba(56, 189, 248, 0.12);
+
+  --accent-yellow: #d29922;
+  --accent-yellow-dim: rgba(210, 153, 34, 0.14);
+
+  --accent-red: #f85149;
+  --accent-red-dim: rgba(248, 81, 73, 0.14);
+
+  --text-main: #e6edf3;
+  --text-muted: #8b949e;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background-color: var(--bg-main);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* İnce koyu kaydırma çubukları */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) var(--bg-main);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-main);
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--border);
+  border-radius: 4px;
+  border: 2px solid var(--bg-main);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: #484f58;
+}
+
+/* Odaklanma göstergesi */
+:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}
+
+/* Ana Kabuk */
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ==========================================================================
+   Üst Bar (Header)
+   ========================================================================== */
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 20px;
+  background-color: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+
+.header-left,
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.brand-logo {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background: var(--accent-green-dim);
+  border: 1px solid var(--accent-green-border);
+  color: var(--accent-green);
+}
+
+.brand-text {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+}
+
+.brand-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text-main);
+  white-space: nowrap;
+}
+
+.badge-local {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--accent-green-dim);
+  border: 1px solid var(--accent-green-border);
+  color: var(--accent-green);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-green);
+  box-shadow: 0 0 6px var(--accent-green);
+}
+
+.file-status-badge {
+  display: inline-flex;
+  align-items: center;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.file-status-badge.loaded {
+  color: var(--accent-cyan);
+  border-color: rgba(56, 189, 248, 0.45);
+  background: var(--accent-cyan-dim);
+}
+
+/* ==========================================================================
+   Butonlar
+   ========================================================================== */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--accent-green-dim);
+  border-color: var(--accent-green-border);
+  color: var(--accent-green);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: rgba(0, 255, 157, 0.2);
+  border-color: var(--accent-green);
+  box-shadow: 0 0 12px rgba(0, 255, 157, 0.18);
+}
+
+.btn-secondary {
+  background: var(--bg-hover);
+  border-color: var(--border);
+  color: var(--text-main);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: #242a33;
+  border-color: var(--accent-cyan);
+  color: var(--accent-cyan);
+}
+
+.btn-danger-ghost {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text-muted);
+}
+
+.btn-danger-ghost:hover:not(:disabled) {
+  background: var(--accent-red-dim);
+  border-color: rgba(248, 81, 73, 0.5);
+  color: var(--accent-red);
+}
+
+/* ==========================================================================
+   Ana İçerik Konteyneri
+   ========================================================================== */
+
+.app-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 20px 18px;
+  width: 100%;
+  max-width: 1920px;
+  margin: 0 auto;
+}
+
+/* ==========================================================================
+   Sürükle-Bırak Alanı (#drop-zone)
+   ========================================================================== */
+
+.drop-zone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 16px;
+  background-color: var(--bg-panel);
+  border: 1.5px dashed var(--border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.drop-zone:hover {
+  border-color: #484f58;
+  background-color: var(--bg-hover);
+}
+
+.drop-zone.drag-over {
+  border-style: solid;
+  border-color: var(--accent-green);
+  background-color: rgba(0, 255, 157, 0.06);
+  box-shadow: 0 0 0 3px rgba(0, 255, 157, 0.14), inset 0 0 18px rgba(0, 255, 157, 0.06);
+}
+
+.drop-zone-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.drop-zone-icon {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+  color: var(--accent-cyan);
+  transition: color 0.18s ease, border-color 0.18s ease;
+}
+
+.drop-zone.drag-over .drop-zone-icon {
+  color: var(--accent-green);
+  border-color: var(--accent-green);
+}
+
+.drop-zone-text {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-main);
+}
+
+.drop-zone-hint {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+/* ==========================================================================
+   KPI Özet Şeridi
+   ========================================================================== */
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.kpi-card {
+  padding: 11px 14px;
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-top: 2px solid var(--border);
+  border-radius: var(--radius-md);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.kpi-card:hover {
+  background-color: var(--bg-hover);
+}
+
+.kpi-cyan {
+  border-top-color: var(--accent-cyan);
+}
+
+.kpi-green {
+  border-top-color: var(--accent-green);
+}
+
+.kpi-red {
+  border-top-color: var(--accent-red);
+}
+
+.kpi-yellow {
+  border-top-color: var(--accent-yellow);
+}
+
+.kpi-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.kpi-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kpi-icon {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.kpi-cyan .kpi-icon { color: var(--accent-cyan); }
+.kpi-green .kpi-icon { color: var(--accent-green); }
+.kpi-red .kpi-icon { color: var(--accent-red); }
+.kpi-yellow .kpi-icon { color: var(--accent-yellow); }
+
+.kpi-value {
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   Çalışma Alanı & Sekme Navigasyonu
+   ========================================================================== */
+
+.workspace {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.tab-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 12px;
+  overflow-x: auto;
+}
+
+.tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+}
+
+.tab-btn:hover {
+  color: var(--text-main);
+  background-color: var(--bg-panel);
+}
+
+.tab-btn.active {
+  color: var(--accent-green);
+  border-bottom-color: var(--accent-green);
+  background-color: rgba(0, 255, 157, 0.05);
+}
+
+.tab-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
+/* ==========================================================================
+   Sekme 1: Paket Gezgini (Wireshark 3-Pane Düzeni)
+   ========================================================================== */
+
+.filter-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 9px 12px;
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.filter-input-wrap {
+  position: relative;
+  flex: 1 1 300px;
+  min-width: 220px;
+}
+
+.filter-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.filter-input {
+  width: 100%;
+  padding: 7px 11px 7px 32px;
+  background-color: var(--bg-main);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.filter-input::placeholder {
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+}
+
+.filter-input:focus {
+  outline: none;
+  border-color: var(--accent-green);
+  box-shadow: 0 0 0 2px rgba(0, 255, 157, 0.12);
+}
+
+.filter-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.filter-chip {
+  padding: 4px 10px;
+  background-color: var(--bg-main);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.filter-chip:hover {
+  background-color: var(--bg-hover);
+  color: var(--text-main);
+  border-color: #484f58;
+}
+
+.filter-chip.active {
+  background-color: var(--accent-green-dim);
+  border-color: var(--accent-green);
+  color: var(--accent-green);
+}
+
+.packet-count-label {
+  margin-left: auto;
+  padding: 4px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.packets-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Paneller ve Kartlar */
+.pane,
+.panel-card {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.pane-packets {
+  height: clamp(250px, 38vh, 460px);
+}
+
+.packets-bottom-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.pane-detail,
+.pane-hex {
+  height: clamp(200px, 28vh, 340px);
+}
+
+.pane-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 13px;
+  background-color: var(--bg-hover);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.pane-header .icon-warning {
+  color: var(--accent-yellow);
+}
+
+.pane-header .icon-cyan {
+  color: var(--accent-cyan);
+}
+
+.pane-title {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-main);
+  letter-spacing: 0.01em;
+}
+
+.pane-body,
+.panel-body {
+  flex: 1;
+  overflow: auto;
+  padding: 12px;
+  min-height: 0;
+}
+
+.detail-tree {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-main);
+}
+
+.hex-dump {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-main);
+  white-space: pre;
+  background-color: var(--bg-main);
+}
+
+/* ==========================================================================
+   Tablolar
+   ========================================================================== */
+
+.table-scroll {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+}
+
+.table-scroll-section {
+  max-height: 360px;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  text-align: left;
+}
+
+.data-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 8px 11px;
+  background-color: var(--bg-hover);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.data-table tbody td {
+  padding: 6px 11px;
+  border-bottom: 1px solid rgba(48, 54, 61, 0.55);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.data-table tbody tr:not(.empty-row):hover {
+  background-color: var(--bg-hover);
+}
+
+.data-table tbody tr.selected {
+  background-color: rgba(0, 255, 157, 0.12);
+}
+
+.data-table tbody tr.selected td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent-green);
+}
+
+.data-table tbody tr.empty-row td {
+  border-bottom: none;
+  padding: 0;
+  white-space: normal;
+  font-family: var(--font-sans);
+}
+
+.col-no { width: 72px; }
+.col-time { width: 108px; }
+.col-ip { width: 145px; }
+.col-proto { width: 92px; }
+.col-len { width: 82px; text-align: right; }
+.col-info { width: auto; }
+
+.packet-table tbody td.col-len {
+  text-align: right;
+}
+
+/* Protokol rozetleri (Taban) */
+.proto-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid var(--border);
+  background: var(--bg-main);
+  color: var(--text-main);
+}
+
+.proto-tcp { color: var(--accent-cyan); border-color: rgba(56, 189, 248, 0.4); background: var(--accent-cyan-dim); }
+.proto-udp { color: #a5b4fc; border-color: rgba(165, 180, 252, 0.4); background: rgba(165, 180, 252, 0.12); }
+.proto-http { color: var(--accent-green); border-color: var(--accent-green-border); background: var(--accent-green-dim); }
+.proto-dns { color: #7dd3fc; border-color: rgba(125, 211, 252, 0.4); background: rgba(125, 211, 252, 0.12); }
+.proto-icmp { color: var(--accent-yellow); border-color: rgba(210, 153, 34, 0.45); background: var(--accent-yellow-dim); }
+.proto-arp { color: var(--accent-red); border-color: rgba(248, 81, 73, 0.45); background: var(--accent-red-dim); }
+
+/* ==========================================================================
+   Boş Durumlar (Empty State)
+   ========================================================================== */
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 46px 20px;
+  text-align: center;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  white-space: normal;
+}
+
+.empty-state svg {
+  opacity: 0.65;
+  color: var(--text-muted);
+}
+
+.empty-state strong {
+  color: var(--text-main);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.empty-state-compact {
+  height: 100%;
+  min-height: 110px;
+  padding: 20px 16px;
+}
+
+/* ==========================================================================
+   Sekme 2: İstatistikler
+   ========================================================================== */
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.stats-grid .panel-card {
+  min-height: 280px;
+}
+
+/* ==========================================================================
+   Sekme 3: DNS & Parola Avcısı
+   ========================================================================== */
+
+.hunter-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* ==========================================================================
+   Sekme 4: Anomali & Rapor
+   ========================================================================== */
+
+.report-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 11px 14px;
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.report-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--accent-cyan);
+}
+
+.report-bar-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.anomaly-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.anomaly-empty {
+  background-color: var(--bg-panel);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  min-height: 260px;
+}
+
+/* ==========================================================================
+   Alt Bilgi (Footer)
+   ========================================================================== */
+
+.app-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 20px;
+  background-color: var(--bg-panel);
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.footer-left,
+.footer-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--accent-green);
+  flex-shrink: 0;
+}
+
+.status-dot.busy {
+  background-color: var(--accent-yellow);
+}
+
+.status-dot.error {
+  background-color: var(--accent-red);
+}
+
+.footer-right {
+  font-family: var(--font-mono);
+}
+
+.footer-right a {
+  color: var(--accent-cyan);
+  text-decoration: none;
+}
+
+.footer-right a:hover {
+  text-decoration: underline;
+}
+
+.footer-sep {
+  opacity: 0.5;
+}
+
+/* ==========================================================================
+   Toast Bildirimleri
+   ========================================================================== */
+
+.toast-container {
+  position: fixed;
+  right: 18px;
+  bottom: 44px;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 380px;
+  pointer-events: none;
+}
+
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent-cyan);
+  border-radius: var(--radius-md);
+  color: var(--text-main);
+  font-size: 12.5px;
+  line-height: 1.4;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  animation: toast-in 0.2s ease-out forwards;
+}
+
+.toast.toast-success {
+  border-left-color: var(--accent-green);
+}
+
+.toast.toast-warning {
+  border-left-color: var(--accent-yellow);
+}
+
+.toast.toast-error {
+  border-left-color: var(--accent-red);
+}
+
+.toast.toast-leaving {
+  animation: toast-out 0.18s ease-in forwards;
+}
+
+.toast-icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--accent-cyan);
+}
+
+.toast-success .toast-icon { color: var(--accent-green); }
+.toast-warning .toast-icon { color: var(--accent-yellow); }
+.toast-error .toast-icon { color: var(--accent-red); }
+
+.toast-message {
+  flex: 1;
+  word-break: break-word;
+}
+
+.toast-close {
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.toast-close:hover {
+  color: var(--text-main);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) translateX(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) translateX(0);
+  }
+}
+
+@keyframes toast-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* ==========================================================================
+   Responsive Düzen
+   ========================================================================== */
+
+@media (max-width: 1120px) {
+  .kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 920px) {
+  .app-header {
+    flex-wrap: wrap;
+    padding: 10px 14px;
+  }
+
+  .header-right {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .app-main {
+    padding: 12px 14px 16px;
+  }
+
+  .drop-zone {
+    flex-wrap: wrap;
+  }
+
+  .packets-bottom-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pane-packets {
+    height: 300px;
+  }
+
+  .pane-detail,
+  .pane-hex {
+    height: 220px;
+  }
+
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 620px) {
+  .brand-title {
+    font-size: 14.5px;
+    white-space: normal;
+  }
+
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kpi-grid .kpi-card:last-child {
+    grid-column: span 2;
+  }
+
+  .drop-zone-info {
+    flex-wrap: wrap;
+  }
+
+  .drop-zone-text {
+    font-size: 12.5px;
+  }
+
+  .filter-bar {
+    align-items: stretch;
+  }
+
+  .filter-input-wrap {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .packet-count-label {
+    margin-left: 0;
+    align-self: flex-start;
+  }
+
+  .app-footer {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 9px 14px;
+  }
+
+  .toast-container {
+    left: 12px;
+    right: 12px;
+    bottom: 16px;
+    max-width: none;
+  }
+}
+
+/* ==========================================================================
+   Faz 2 Ek Stilleri: Paket Tablosu, Protokol Renkleri, Katman Ağacı & Hex Viewer
+   ========================================================================== */
+
+/* Paket Tablosu Konteyneri & Yapışkan Başlık */
+.pane-packets {
+  height: auto;
+  max-height: 360px;
+}
+
+.pane-packets .table-scroll {
+  max-height: 360px;
+  overflow-y: auto;
+  overflow-x: auto;
+}
+
+.packet-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background-color: #1c2128;
+  box-shadow: inset 0 -1px 0 #30363d;
+}
+
+/* Paket Satırı Etkileşimleri */
+.data-table tbody tr.packet-row {
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.data-table tbody tr.packet-row:hover {
+  background-color: #1c2128;
+}
+
+/* Hafif Satır Tonları (Protokol Bazlı) */
+.data-table tbody tr.proto-row-http {
+  background-color: rgba(0, 255, 157, 0.035);
+}
+
+.data-table tbody tr.proto-row-dns {
+  background-color: rgba(56, 189, 248, 0.035);
+}
+
+.data-table tbody tr.proto-row-tcp {
+  background-color: rgba(163, 113, 247, 0.03);
+}
+
+.data-table tbody tr.proto-row-udp {
+  background-color: rgba(88, 166, 255, 0.03);
+}
+
+.data-table tbody tr.proto-row-arp {
+  background-color: rgba(210, 153, 34, 0.045);
+}
+
+.data-table tbody tr.proto-row-icmp {
+  background-color: rgba(240, 136, 62, 0.04);
+}
+
+.data-table tbody tr.proto-row-ftp,
+.data-table tbody tr.proto-row-telnet {
+  background-color: rgba(248, 81, 73, 0.055);
+}
+
+.data-table tbody tr.proto-row-tls {
+  background-color: rgba(46, 160, 67, 0.045);
+}
+
+/* Seçili Paket Satırı (hover ve tonları ezer) */
+.data-table tbody tr.packet-row.selected,
+.data-table tbody tr.packet-row.selected:hover {
+  background-color: rgba(0, 255, 157, 0.12);
+}
+
+.data-table tbody tr.packet-row.selected td:first-child {
+  box-shadow: inset 3px 0 0 #00ff9d;
+}
+
+.data-table tbody tr.packet-row td.col-info {
+  max-width: 560px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Protokol Rozetleri (DFIR Renk Kodlaması) */
+.proto-badge {
+  min-width: 54px;
+  text-align: center;
+  letter-spacing: 0.02em;
+}
+
+.proto-http {
+  color: #00ff9d;
+  border-color: rgba(0, 255, 157, 0.42);
+  background-color: rgba(0, 255, 157, 0.12);
+}
+
+.proto-dns {
+  color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.42);
+  background-color: rgba(56, 189, 248, 0.12);
+}
+
+.proto-tcp {
+  color: #a371f7;
+  border-color: rgba(163, 113, 247, 0.42);
+  background-color: rgba(163, 113, 247, 0.12);
+}
+
+.proto-udp {
+  color: #58a6ff;
+  border-color: rgba(88, 166, 255, 0.42);
+  background-color: rgba(88, 166, 255, 0.12);
+}
+
+.proto-arp {
+  color: #d29922;
+  border-color: rgba(210, 153, 34, 0.45);
+  background-color: rgba(210, 153, 34, 0.14);
+}
+
+.proto-icmp {
+  color: #f0883e;
+  border-color: rgba(240, 136, 62, 0.45);
+  background-color: rgba(240, 136, 62, 0.13);
+}
+
+.proto-ftp,
+.proto-telnet {
+  color: #f85149;
+  border-color: rgba(248, 81, 73, 0.45);
+  background-color: rgba(248, 81, 73, 0.14);
+}
+
+.proto-tls {
+  color: #2ea043;
+  border-color: rgba(46, 160, 67, 0.45);
+  background-color: rgba(46, 160, 67, 0.14);
+}
+
+.proto-other {
+  color: #8b949e;
+  border-color: #30363d;
+  background-color: #0d1117;
+}
+
+/* Alt Bölünmüş Paneller: Katman Ağacı & Hex Yükseklikleri */
+.pane-detail,
+.pane-hex {
+  height: auto;
+  min-height: 200px;
+  max-height: 340px;
+}
+
+#packet-detail-tree,
+#packet-hex-dump {
+  max-height: 300px;
+  overflow-y: auto;
+  overflow-x: auto;
+}
+
+/* Katman Ağacı (#packet-detail-tree) */
+#packet-detail-tree {
+  padding: 8px;
+  background-color: #0d1117;
+  font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+}
+
+.layer-item {
+  border: 1px solid #30363d;
+  border-radius: 6px;
+  background-color: #161b22;
+  margin-bottom: 7px;
+  overflow: hidden;
+}
+
+.layer-item:last-child {
+  margin-bottom: 0;
+}
+
+.layer-header {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  background-color: #1c2128;
+  color: #e6edf3;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  border-left: 3px solid transparent;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.layer-header::-webkit-details-marker {
+  display: none;
+}
+
+.layer-header::before {
+  content: "▸";
+  color: #8b949e;
+  font-size: 11px;
+  margin-right: 2px;
+  flex-shrink: 0;
+  transition: transform 0.14s ease, color 0.14s ease;
+}
+
+.layer-item[open] > .layer-header::before {
+  content: "▾";
+  color: #38bdf8;
+}
+
+.layer-header:hover {
+  background-color: #222831;
+}
+
+.layer-header.active-layer {
+  background-color: rgba(56, 189, 248, 0.14);
+  border-left-color: #38bdf8;
+  color: #38bdf8;
+}
+
+.layer-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layer-length {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background-color: #0d1117;
+  border: 1px solid #30363d;
+  color: #8b949e;
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.layer-header.active-layer .layer-length {
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #38bdf8;
+}
+
+.layer-fields {
+  padding: 5px 10px 7px;
+  border-top: 1px solid rgba(48, 54, 61, 0.7);
+  background-color: #0d1117;
+}
+
+.layer-field {
+  display: grid;
+  grid-template-columns: minmax(145px, 38%) minmax(0, 1fr);
+  gap: 10px;
+  padding: 3px 4px;
+  border-bottom: 1px dashed rgba(48, 54, 61, 0.45);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.layer-field:last-child {
+  border-bottom: none;
+}
+
+.field-label {
+  color: #8b949e;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.field-value {
+  color: #e6edf3;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+/* Hex & ASCII Görüntüleyici (#packet-hex-dump) */
+#packet-hex-dump {
+  padding: 10px 12px;
+  background-color: #0d1117;
+  color: #e6edf3;
+  font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.65;
+  white-space: normal;
+}
+
+.hex-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+  min-width: max-content;
+  padding: 0 2px;
+  border-radius: 3px;
+}
+
+.hex-row:hover {
+  background-color: rgba(28, 33, 40, 0.7);
+}
+
+.hex-offset {
+  color: #8b949e;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  flex-shrink: 0;
+  min-width: 4ch;
+  padding-right: 10px;
+  border-right: 1px solid #30363d;
+}
+
+.hex-bytes {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.hex-byte {
+  display: inline-block;
+  width: 2ch;
+  min-width: 2ch;
+  box-sizing: content-box;
+  padding: 0 2px;
+  text-align: center;
+  border-radius: 3px;
+  cursor: pointer;
+  color: #e6edf3;
+  transition: background-color 0.08s ease, color 0.08s ease;
+}
+
+.hex-gap {
+  width: 8px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.hex-pad {
+  white-space: pre;
+  cursor: default;
+  pointer-events: none;
+  color: transparent;
+}
+
+.hex-ascii {
+  display: inline-flex;
+  align-items: center;
+  border-left: 1px solid #30363d;
+  padding-left: 10px;
+  color: #8b949e;
+  flex-shrink: 0;
+}
+
+.hex-char {
+  display: inline-block;
+  width: 1ch;
+  min-width: 1ch;
+  text-align: center;
+  border-radius: 2px;
+  white-space: pre;
+  cursor: pointer;
+  transition: background-color 0.08s ease, color 0.08s ease;
+}
+
+/* Vurgu Durumları (öncelik sırası: highlight -> hover -> active) */
+.hex-highlight {
+  background-color: rgba(56, 189, 248, 0.25);
+  color: #e6edf3;
+}
+
+.hex-byte.hex-hover,
+.hex-char.hex-hover {
+  background-color: rgba(0, 255, 157, 0.28);
+  color: #e6edf3;
+}
+
+.hex-byte.hex-active,
+.hex-char.hex-active {
+  background-color: #00ff9d;
+  color: #0d1117;
+  font-weight: 700;
+}
+
+.hex-empty {
+  height: 100%;
+  min-height: 110px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: #8b949e;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 12.5px;
+  padding: 20px 16px;
+}
+
+@media (max-width: 620px) {
+  .layer-field {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+
+/* ==========================================================================
+   Faz 3 Ek Stilleri: İstatistikler (stats.js) & DNS / Parola Avcısı (hunter.js)
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. İstatistikler Sekmesi
+   -------------------------------------------------------------------------- */
+
+.stat-row {
+  margin-bottom: 13px;
+}
+
+.stat-row:last-child {
+  margin-bottom: 0;
+}
+
+.stat-row-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-bottom: 6px;
+}
+
+.stat-meta {
+  color: #8b949e;
+  font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stat-ip,
+.stat-port {
+  font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: #e6edf3;
+}
+
+.stat-port-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.stat-service {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background-color: #1c2128;
+  color: #38bdf8;
+  border: 1px solid #30363d;
+  font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.stat-bar-track {
+  height: 7px;
+  width: 100%;
+  background: #0d1117;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid #21262d;
+}
+
+.stat-bar-fill {
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: #38bdf8;
+  transition: width 0.35s ease;
+}
+
+.stat-bar-fill.bar-cyan {
+  background: linear-gradient(90deg, #0284c7, #38bdf8);
+}
+
+.stat-bar-fill.bar-green {
+  background: linear-gradient(90deg, #059669, #00ff9d);
+}
+
+/* Protokol Bazlı Çubuk Renkleri */
+.stat-bar-fill.proto-bar-http {
+  background: #00ff9d;
+}
+
+.stat-bar-fill.proto-bar-dns {
+  background: #38bdf8;
+}
+
+.stat-bar-fill.proto-bar-tcp {
+  background: #a371f7;
+}
+
+.stat-bar-fill.proto-bar-udp {
+  background: #58a6ff;
+}
+
+.stat-bar-fill.proto-bar-arp {
+  background: #d29922;
+}
+
+.stat-bar-fill.proto-bar-icmp {
+  background: #f0883e;
+}
+
+.stat-bar-fill.proto-bar-ftp,
+.stat-bar-fill.proto-bar-telnet {
+  background: #f85149;
+}
+
+.stat-bar-fill.proto-bar-tls {
+  background: #2ea043;
+}
+
+.stat-bar-fill.proto-bar-other {
+  background: #8b949e;
+}
+
+.empty-state-sm {
+  height: 100%;
+  min-height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: #8b949e;
+  padding: 24px 12px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+/* --------------------------------------------------------------------------
+   2. DNS & Parola Avcısı Sekmesi
+   -------------------------------------------------------------------------- */
+
+#creds-table-body td,
+#dns-table-body td {
+  padding: 9px 11px;
+  vertical-align: middle;
+  line-height: 1.45;
+}
+
+#creds-table-body tr.empty-row td,
+#dns-table-body tr.empty-row td {
+  padding: 0;
+}
+
+/* Uzun yakalanan veri ve alan adı sütunlarında yatay taşmayı önle */
+#creds-table-body td:last-child,
+#dns-table-body td:nth-child(4) {
+  white-space: normal;
+  word-break: break-word;
+}
+
+.pkt-jump-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background-color: #1c2128;
+  color: #38bdf8;
+  border: 1px solid #30363d;
+  font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
+}
+
+.pkt-jump-btn:hover {
+  border-color: #38bdf8;
+  background-color: rgba(56, 189, 248, 0.14);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.28);
+}
+
+.pkt-jump-btn:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+.cred-type-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid #30363d;
+  background-color: #1c2128;
+  color: #e6edf3;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.cred-type-badge.crit {
+  background-color: rgba(248, 81, 73, 0.15);
+  color: #f85149;
+  border-color: rgba(248, 81, 73, 0.45);
+}
+
+.cred-type-badge.warn {
+  background-color: rgba(210, 153, 34, 0.15);
+  color: #d29922;
+  border-color: rgba(210, 153, 34, 0.45);
+}
+
+.cred-value {
+  display: inline-block;
+  max-width: 100%;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background-color: #0d1117;
+  color: #00ff9d;
+  border: 1px solid #30363d;
+  font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.45;
+  word-break: break-all;
+  white-space: pre-wrap;
+}
+
+.dns-role-note {
+  margin-left: 4px;
+  color: #8b949e;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 11px;
+}
+
+.dns-suspicious-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background-color: rgba(248, 81, 73, 0.18);
+  color: #f85149;
+  border: 1px solid rgba(248, 81, 73, 0.42);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.25;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   Faz 4 Ek Stilleri: Anomali Kartları (anomalies.js) & Raporlama (reporter.js)
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Anomali Kartları Listesi (#anomaly-list)
+   -------------------------------------------------------------------------- */
+
+#anomaly-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.anomaly-card {
+  background-color: #161b22;
+  border: 1px solid #30363d;
+  border-left: 4px solid #30363d;
+  border-radius: 8px;
+  padding: 16px 18px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.anomaly-card:hover {
+  background-color: #191f28;
+  border-color: #3c444d;
+}
+
+/* Önem Derecesine Göre Sol Kenar Vurgusu */
+.anomaly-card.severity-kritik {
+  border-left-color: #f85149;
+  background-image: linear-gradient(90deg, rgba(248, 81, 73, 0.06) 0%, rgba(22, 27, 34, 0) 28%);
+  box-shadow: 0 2px 14px rgba(248, 81, 73, 0.09);
+}
+
+.anomaly-card.severity-kritik:hover {
+  border-left-color: #f85149;
+  box-shadow: 0 4px 18px rgba(248, 81, 73, 0.15);
+}
+
+.anomaly-card.severity-yuksek {
+  border-left-color: #f0883e;
+  background-image: linear-gradient(90deg, rgba(240, 136, 62, 0.05) 0%, rgba(22, 27, 34, 0) 24%);
+}
+
+.anomaly-card.severity-orta {
+  border-left-color: #d29922;
+  background-image: linear-gradient(90deg, rgba(210, 153, 34, 0.045) 0%, rgba(22, 27, 34, 0) 22%);
+}
+
+/* Kart Başlık Satırı */
+.anomaly-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.anomaly-title-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+/* Önem Rozetleri (tüm sınıf varyantları dahil) */
+.severity-badge,
+.anomaly-severity,
+.anomaly-badge,
+.anomaly-severity-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid #30363d;
+  background-color: #1c2128;
+  color: #e6edf3;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.severity-badge.kritik,
+.severity-badge.sev-kritik,
+.severity-badge.severity-kritik,
+.anomaly-severity.kritik,
+.anomaly-severity.sev-kritik,
+.anomaly-severity.severity-kritik,
+.anomaly-badge.kritik,
+.anomaly-badge.sev-kritik,
+.anomaly-badge.severity-kritik,
+.anomaly-severity-badge.kritik,
+.anomaly-severity-badge.sev-kritik,
+.anomaly-severity-badge.severity-kritik,
+.anomaly-card.severity-kritik .severity-badge,
+.anomaly-card.severity-kritik .anomaly-severity,
+.anomaly-card.severity-kritik .anomaly-badge,
+.anomaly-card.severity-kritik .anomaly-severity-badge {
+  background-color: rgba(248, 81, 73, 0.16);
+  color: #f85149;
+  border-color: rgba(248, 81, 73, 0.45);
+}
+
+.severity-badge.yuksek,
+.severity-badge.sev-yuksek,
+.severity-badge.severity-yuksek,
+.anomaly-severity.yuksek,
+.anomaly-severity.sev-yuksek,
+.anomaly-severity.severity-yuksek,
+.anomaly-badge.yuksek,
+.anomaly-badge.sev-yuksek,
+.anomaly-badge.severity-yuksek,
+.anomaly-severity-badge.yuksek,
+.anomaly-severity-badge.sev-yuksek,
+.anomaly-severity-badge.severity-yuksek,
+.anomaly-card.severity-yuksek .severity-badge,
+.anomaly-card.severity-yuksek .anomaly-severity,
+.anomaly-card.severity-yuksek .anomaly-badge,
+.anomaly-card.severity-yuksek .anomaly-severity-badge {
+  background-color: rgba(240, 136, 62, 0.16);
+  color: #f0883e;
+  border-color: rgba(240, 136, 62, 0.45);
+}
+
+.severity-badge.orta,
+.severity-badge.sev-orta,
+.severity-badge.severity-orta,
+.anomaly-severity.orta,
+.anomaly-severity.sev-orta,
+.anomaly-severity.severity-orta,
+.anomaly-badge.orta,
+.anomaly-badge.sev-orta,
+.anomaly-badge.severity-orta,
+.anomaly-severity-badge.orta,
+.anomaly-severity-badge.sev-orta,
+.anomaly-severity-badge.severity-orta,
+.anomaly-card.severity-orta .severity-badge,
+.anomaly-card.severity-orta .anomaly-severity,
+.anomaly-card.severity-orta .anomaly-badge,
+.anomaly-card.severity-orta .anomaly-severity-badge {
+  background-color: rgba(210, 153, 34, 0.16);
+  color: #d29922;
+  border-color: rgba(210, 153, 34, 0.45);
+}
+
+.anomaly-title {
+  margin: 0;
+  color: #e6edf3;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+/* MITRE ATT&CK Etiketi */
+.mitre-badge,
+.anomaly-mitre {
+  display: inline-flex;
+  align-items: center;
+  background-color: #0d1117;
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.25;
+  padding: 3px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Kart Gövdesi */
+.anomaly-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.anomaly-desc {
+  margin: 0 0 12px 0;
+  color: #c9d1d9;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.anomaly-section-label {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #8b949e;
+  letter-spacing: 0.02em;
+}
+
+/* Kanıt Kutusu */
+.anomaly-evidence {
+  background-color: #0d1117;
+  border: 1px solid #21262d;
+  border-radius: 6px;
+  padding: 10px 14px 10px 26px;
+  margin: 0 0 12px 0;
+  font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: #e6edf3;
+  word-break: break-word;
+}
+
+div.anomaly-evidence {
+  padding: 10px 14px;
+}
+
+div.anomaly-evidence > .anomaly-section-label {
+  display: inline-block;
+  margin-bottom: 5px;
+  color: #38bdf8;
+  text-transform: uppercase;
+  font-size: 0.7rem;
+  letter-spacing: 0.05em;
+}
+
+.anomaly-evidence-list {
+  margin: 0;
+  padding-left: 18px;
+  color: #e6edf3;
+}
+
+.anomaly-evidence li,
+.anomaly-evidence-list li {
+  margin-bottom: 4px;
+}
+
+.anomaly-evidence li:last-child,
+.anomaly-evidence-list li:last-child {
+  margin-bottom: 0;
+}
+
+/* Çözüm Önerisi Kutusu */
+.anomaly-rec {
+  background: rgba(0, 255, 157, 0.06);
+  border-left: 3px solid #00ff9d;
+  padding: 8px 12px;
+  border-radius: 0 6px 6px 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: #e6edf3;
+  margin-bottom: 12px;
+  word-break: break-word;
+}
+
+.anomaly-rec .anomaly-section-label {
+  color: #00ff9d;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+/* İlgili Paketler Satırı */
+.anomaly-footer {
+  padding-top: 10px;
+  border-top: 1px solid rgba(48, 54, 61, 0.7);
+}
+
+.anomaly-card > .anomaly-body > .anomaly-rec:last-child {
+  margin-bottom: 0;
+}
+
+.anomaly-packets {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: #8b949e;
+}
+
+.anomaly-packet-chips {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Anomali Yok / Temiz Durum Kutusu */
+.anomaly-safe,
+.anomaly-empty,
+#anomaly-list .empty-state-sm {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 220px;
+  padding: 36px 20px;
+  text-align: center;
+  background-color: #161b22;
+  border: 1px dashed #30363d;
+  border-radius: 8px;
+  color: #8b949e;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.anomaly-safe,
+.anomaly-empty.anomaly-empty-clean {
+  background: linear-gradient(180deg, rgba(0, 255, 157, 0.05) 0%, #161b22 100%);
+  border: 1px solid rgba(0, 255, 157, 0.35);
+  color: #e6edf3;
+}
+
+.anomaly-safe strong,
+.anomaly-empty.anomaly-empty-clean strong {
+  color: #00ff9d;
+}
+
+/* --------------------------------------------------------------------------
+   2. Raporlama Butonları (#btn-export-md, #btn-export-json)
+   -------------------------------------------------------------------------- */
+
+#btn-export-md,
+#btn-export-json {
+  background-color: #1c2128;
+  border: 1px solid rgba(0, 255, 157, 0.38);
+  color: #e6edf3;
+  font-weight: 600;
+  transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+}
+
+#btn-export-md:hover:not(:disabled),
+#btn-export-json:hover:not(:disabled) {
+  background-color: rgba(0, 255, 157, 0.14);
+  border-color: #00ff9d;
+  color: #00ff9d;
+  box-shadow: 0 0 12px rgba(0, 255, 157, 0.22);
+}
+
+#btn-export-md:active:not(:disabled),
+#btn-export-json:active:not(:disabled) {
+  background-color: rgba(0, 255, 157, 0.2);
+  box-shadow: 0 0 6px rgba(0, 255, 157, 0.18);
+}
+
+#btn-export-md:focus-visible,
+#btn-export-json:focus-visible {
+  outline: 2px solid #00ff9d;
+  outline-offset: 2px;
+}
+
+#btn-export-md:disabled,
+#btn-export-json:disabled {
+  background-color: #161b22;
+  border-color: #30363d;
+  color: #8b949e;
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+@media (max-width: 620px) {
+  .anomaly-card {
+    padding: 13px 14px;
+  }
+
+  .anomaly-title {
+    font-size: 0.94rem;
+  }
+
+  .mitre-badge,
+  .anomaly-mitre {
+    white-space: normal;
+  }
+}
